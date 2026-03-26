@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI花卉病虫害识别</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .upload-area:hover { background-color: #f0fdf4; border-color: #10b981; }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-green-50 to-emerald-100 min-h-screen py-8">
+    <div class="max-w-md mx-auto bg-white rounded-3xl shadow-2xl overflow-hidden">
+        <div class="bg-emerald-600 text-white p-6 text-center">
+            <h1 class="text-2xl font-bold">🌺 AI花卉病虫害识别</h1>
+            <p class="text-emerald-100">月季 · 铁线莲 等专用</p>
+        </div>
+
+        <div class="p-6">
+            <div id="uploadArea" class="upload-area border-2 border-dashed border-emerald-300 rounded-3xl p-10 text-center cursor-pointer">
+                <input type="file" id="fileInput" accept="image/*" capture="camera" class="hidden">
+                <div class="mx-auto w-20 h-20 bg-emerald-100 rounded-3xl flex items-center justify-center text-5xl mb-4">📸</div>
+                <p class="font-medium text-emerald-700">上传花卉照片</p>
+            </div>
+
+            <div id="previewContainer" class="hidden mt-6">
+                <img id="previewImage" class="w-full rounded-3xl shadow-md" alt="预览">
+                <button onclick="clearImage()" class="mt-4 text-red-500">重新上传</button>
+            </div>
+
+            <button onclick="recognizeDisease()" id="recognizeBtn" 
+                    class="w-full mt-8 bg-emerald-600 text-white py-4 rounded-3xl font-semibold">
+                🚀 开始识别病虫害
+            </button>
+
+            <div id="loading" class="hidden mt-8 text-center">AI诊断中...</div>
+            <div id="result" class="hidden mt-8"></div>
+        </div>
+    </div>
+
+    <script>
+        async function recognizeDisease() {
+            const file = document.getElementById('fileInput').files[0];
+            if (!file) return alert('请上传照片');
+
+            document.getElementById('recognizeBtn').classList.add('hidden');
+            document.getElementById('loading').classList.remove('hidden');
+            document.getElementById('result').classList.add('hidden');
+
+            const form = new FormData();
+            form.append('image', file);
+
+            try {
+                const res = await fetch('/api/proxy', {
+                    method: 'POST',
+                    body: form
+                });
+
+                if (!res.ok) throw new Error('代理请求失败');
+
+                const data = await res.json();
+                renderResult(data);
+            } catch (e) {
+                document.getElementById('result').innerHTML = `<p class="text-red-600">识别失败：${e.message}</p>`;
+                document.getElementById('result').classList.remove('hidden');
+            } finally {
+                document.getElementById('recognizeBtn').classList.remove('hidden');
+                document.getElementById('loading').classList.add('hidden');
+            }
+        }
+
+        function renderResult(data) {
+            // 简化版渲染，可后续美化
+            const resultDiv = document.getElementById('result');
+            let html = '<h3 class="font-bold">识别结果：</h3>';
+            if (data.results && data.results.length > 0) {
+                data.results.slice(0, 3).forEach(item => {
+                    const score = (item.score * 100).toFixed(1);
+                    html += `<div class="mt-3 p-3 bg-emerald-50 rounded-2xl"><strong>${item.species?.scientificName || '未知'}</strong> (${score}%)</div>`;
+                });
+            } else {
+                html += '<p>未检测到病虫害</p>';
+            }
+            resultDiv.innerHTML = html;
+            resultDiv.classList.remove('hidden');
+        }
+
+        // 初始化上传（保持原来逻辑）
+        document.getElementById('uploadArea').addEventListener('click', () => document.getElementById('fileInput').click());
+        document.getElementById('fileInput').addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = ev => {
+                    document.getElementById('previewImage').src = ev.target.result;
+                    document.getElementById('previewContainer').classList.remove('hidden');
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+
+        function clearImage() {
+            document.getElementById('previewContainer').classList.add('hidden');
+        }
+    </script>
+</body>
+</html>
